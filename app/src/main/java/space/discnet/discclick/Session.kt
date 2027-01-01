@@ -11,7 +11,7 @@ class Options(context: Context) {
     private val prefs = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     var threshold: Int
         get() = prefs.getInt("threshold", 90)
-        set(value) = prefs.edit { putInt("threshold", value.coerceIn(70, 99)) }
+        set(value) = prefs.edit { putInt("threshold", value.coerceIn(20, 99)) }
     var repeat: Boolean
         get() = prefs.getBoolean("repeat", false)
         set(value) = prefs.edit { putBoolean("repeat", value) }
