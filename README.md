@@ -23,6 +23,12 @@ O APK é para Android 8.0 ou superior com sistema ARM64. Cada versão publicada 
 4. Toque em **Iniciar** e autorize a **tela inteira** novamente. Abra o aplicativo desejado. A busca fica suspensa na prévia do DiscClick.
 5. Um círculo azul indica onde o Android concluiu o gesto. Arraste o controle flutuante pelos seis pontos, sem cobrir o alvo. O botão de pausa suspende os toques. O quadrado encerra a captura e deixa um resumo na tela principal.
 
+## Recortes em jogos com interface movimentada
+
+A busca procura a imagem na **tela inteira**, sem restringir a posição. A partir da 1.2.0, também busca escalas entre 40% e 250% da referência, mas não identifica automaticamente um objeto cujos pixels tenham mudado muito.
+
+Para botões de jogos como Roblox, recorte apenas o símbolo constante do botão, eliminando cenário, placar, texto flutuante e indicadores que mudam. Em particular, se a referência inclui o fundo verde e o multiplicador ×2, esses elementos variáveis reduzem a semelhança, mesmo com o botão visível. Marque **Repetir toques** quando o alvo permanece na tela após um toque.
+
 ## Se não tocar
 
 Toque no texto da barra flutuante para ver detalhes. Ao encerrar a sessão, confira o número de análises, o pico de semelhança e os toques concluídos.
@@ -47,7 +53,7 @@ Toque no texto da barra flutuante para ver detalhes. Ao encerrar a sessão, conf
 | Repetir toques ativado | Permite novos toques na imagem visível após o intervalo de 0,5 a 5 segundos. O tempo de análise também influencia o intervalo real. |
 | Trocar imagem | Toque na prévia para escolher outra referência. A lixeira remove o recorte salvo. |
 
-O reconhecimento busca candidatos em nove tamanhos entre 75% e 125% do original. Depois, confirma a posição e as cores nos pixels originais da tela. Um botão que mudou de cor, fonte, posição de ícones internos ou tamanho pode precisar de outro recorte. Se houver várias cópias, apenas uma correspondência é escolhida. Evite encobrir o objeto com o controle. Janelas protegidas pelo sistema podem aparecer em preto na captura.
+O reconhecimento busca primeiro os tamanhos próximos ao original; se não encontrar uma correspondência, amplia para 40% a 250%. Depois, confirma a posição e as cores nos pixels originais da tela. Um botão que mudou de cor, fonte, posição de ícones internos ou tamanho pode precisar de outro recorte. Se houver várias cópias, apenas uma correspondência é escolhida. Evite encobrir o objeto com o controle. Janelas protegidas pelo sistema podem aparecer em preto na captura.
 
 ## Privacidade e controle
 
