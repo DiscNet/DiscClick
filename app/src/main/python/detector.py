@@ -4,7 +4,9 @@ from math import isfinite
 
 
 class Detector:
-    SCALES = (1.0, 0.95, 1.05, 0.90, 1.10, 0.80, 1.20, 0.75, 1.25)
+    # Search nearby scales before trying bigger changes in screenshot density.
+    SCALES = (1.0, .95, 1.05, .90, 1.10, .85, 1.15, .80, 1.20, .75, 1.25)
+    EXTENDED_SCALES = (.70, 1.35, .65, 1.45, .60, 1.60, .55, 1.75, .50, 2.0, .45, 2.25, .40, 2.5)
 
     def __init__(self, threshold_percent, repeat, interval_ms):
         self.threshold = threshold_percent / 100.0
@@ -25,7 +27,7 @@ class Detector:
         best = None
         self.score = 0.0
         # Prioritize the scale from the last hit when following a stable UI element.
-        for scale in dict.fromkeys((self.last_scale,) + self.SCALES):
+        for scale in dict.fromkeys((self.last_scale,) + self.SCALES + self.EXTENDED_SCALES):
             result = probe.match(scale)
             if result is None or not all(isfinite(v) for v in result):
                 continue
