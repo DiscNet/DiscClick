@@ -27,7 +27,10 @@ class Detector:
         best = None
         self.score = 0.0
         # Prioritize the scale from the last hit when following a stable UI element.
-        for scale in dict.fromkeys((self.last_scale,) + self.SCALES + self.EXTENDED_SCALES):
+        scales = tuple(dict.fromkeys((self.last_scale,) + self.SCALES))
+        # The extra search is only needed when regular scales cannot find a target.
+        # This keeps frame analysis responsive on slower Android devices.
+        for scale in scales + self.EXTENDED_SCALES:
             result = probe.match(scale)
             if result is None or not all(isfinite(v) for v in result):
                 continue
@@ -39,6 +42,8 @@ class Detector:
                 self.last_scale = scale
                 if score >= 0.965:
                     break
+            if scale == scales[-1] and best is not None:
+                break
 
         if best is None:
             self.misses += 1
