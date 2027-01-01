@@ -78,6 +78,20 @@ class Policy(unittest.TestCase):
         self.scene.objects = {1.: (float("nan"), 0, 0, 0, 10, 12), .9: (.98, .31, 0, 0, 9, 11)}
         self.assertIsNone(self.scan(0))
 
+    def test_extended_scale_when_zoomed_out(self):
+        self.scene.objects = {.5: (.98, .01, 60, 40, 25, 25)}
+        self.assertEqual((72, 52), self.scan(20))
+        self.assertIn(.5, self.scene.calls)
+
+    def test_extended_scale_when_zoomed_in(self):
+        self.scene.objects = {2.0: (.99, .01, 90, 70, 100, 80)}
+        self.assertEqual((140, 110), self.scan(20))
+        self.assertIn(2.0, self.scene.calls)
+
+    def test_fast_path_skips_extended_search(self):
+        self.assertEqual((120, 64), self.scan(20))
+        self.assertEqual([1.0], self.scene.calls)
+
     def test_near_threshold_does_not_retrigger(self):
         self.scan(0)
         self.detector.confirmed(1, 1)
