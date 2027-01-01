@@ -71,7 +71,7 @@
                     <TextView style="@style/Label" android:layout_width="0dp" android:text="@string/match" android:layout_weight="1" />
                     <TextView android:id="@+id/score" style="@style/Label" android:textColor="@color/blue" />
                 </LinearLayout>
-                <SeekBar android:id="@+id/threshold" style="@style/Slider" android:max="29"
+                <SeekBar android:id="@+id/threshold" style="@style/Slider" android:max="79"
                     android:contentDescription="@string/match" />
                 <View android:layout_width="match_parent" android:layout_height="1dp"
                     android:background="@color/hairline" />
