@@ -32,7 +32,9 @@ jobs:
           python -m pip install -r tests/requirements.txt
           python -m unittest discover -s tests -v
       - name: Preparar SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
       - name: Compilar e verificar ARM64
         run: ./gradlew --no-daemon lintDebug assembleRelease
       - name: Assinar APK
