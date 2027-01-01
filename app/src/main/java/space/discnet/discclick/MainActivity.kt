@@ -119,9 +119,9 @@ class MainActivity : ComponentActivity() {
                 else -> prepare(false)
             }
         }
-        ui.threshold.listen(options.threshold - 70) { value, fromUser ->
-            if (fromUser) options.threshold = 70 + value
-            ui.score.text = getString(R.string.percent, 70 + value)
+        ui.threshold.listen(options.threshold - 20) { value, fromUser ->
+            if (fromUser) options.threshold = 20 + value
+            ui.score.text = getString(R.string.percent, 20 + value)
             ViewCompat.setStateDescription(ui.threshold, ui.score.text)
         }
         ui.interval.listen((options.interval - 500)/100) { value, fromUser ->
