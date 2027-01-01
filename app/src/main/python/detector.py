@@ -1,43 +1,46 @@
-"""Template search and per-appearance policy. The probe keeps pixels in native memory."""
+"""Search, scoring and rearming. Coordinates supplied by the native probe are in screen pixels."""
 
 from math import isfinite
 
 
 class Detector:
+    SCALES = (1.0, 0.95, 1.05, 0.90, 1.10, 0.80, 1.20, 0.75, 1.25)
+
     def __init__(self, threshold_percent, repeat, interval_ms):
         self.threshold = threshold_percent / 100.0
         self.interval = interval_ms if repeat else None
         self.last_tap = None
         self.misses = 0
         self.generation = None
+        self.score = 0.0
+        self.last_scale = 1.0
 
     def scan(self, probe, now_ms, generation):
         if self.generation != generation:
             self.generation = generation
             self.last_tap = None
             self.misses = 0
+            self.last_scale = 1.0
 
-        # Normal size first. Avoid two extra correlations on an unambiguous hit.
         best = None
-        strongest = 0.0
-        for scale in (1.0, 0.90, 1.10):
+        self.score = 0.0
+        # Prioritize the scale from the last hit when following a stable UI element.
+        for scale in dict.fromkeys((self.last_scale,) + self.SCALES):
             result = probe.match(scale)
-            if result is None:
+            if result is None or not all(isfinite(v) for v in result):
                 continue
             correlation, color_error, x, y, w, h = result
-            if not all(isfinite(v) for v in result):
-                continue
             score = min(correlation, 1.0 - color_error)
-            strongest = max(strongest, score)
+            self.score = max(self.score, score)
             if score >= self.threshold and (best is None or score > best[0]):
                 best = (score, x + w / 2, y + h / 2)
+                self.last_scale = scale
                 if score >= 0.965:
                     break
 
         if best is None:
-            # A near miss can be caused by a transition or subpixel movement.
             self.misses += 1
-            if strongest < self.threshold - 0.08 or self.misses >= 2:
+            if self.score < self.threshold - 0.08 or self.misses >= 2:
                 self.last_tap = None
             return None
 
@@ -45,11 +48,17 @@ class Detector:
         if self.last_tap is not None:
             if self.interval is None or now_ms - self.last_tap < self.interval:
                 return None
-
         _, cx, cy = best
-        return (round(cx * probe.ratioX()), round(cy * probe.ratioY()))
+        return (round(cx), round(cy))
+
+    def inspect(self, probe, now_ms, generation):
+        point = self.scan(probe, now_ms, generation)
+        # Never round a rejected 89.9% observation up to a 90% threshold.
+        percent = min(100, int(self.score * 100 + 1e-5))
+        if point is None:
+            return percent, -1, -1, int(self.score >= self.threshold)
+        return percent, point[0], point[1], 0
 
     def confirmed(self, now_ms, generation):
-        # A cancelled gesture or a result discarded by the UI must not latch.
         if generation == self.generation:
             self.last_tap = now_ms

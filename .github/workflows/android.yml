@@ -71,7 +71,8 @@ jobs:
           version=$(head -1 <<<"$MESSAGE" | cut -d ' ' -f2)
           [[ "$version" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
           sha256sum -c DiscClick.apk.sha256
+          notes=$(tail -n +2 <<<"$MESSAGE")
           gh release create "$version" DiscClick.apk DiscClick.apk.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "DiscClick $version" \
-            --notes "Android 8 ou superior, ARM64. Escolha uma captura, recorte o objeto, ative a acessibilidade do DiscClick e autorize a captura da tela inteira. Um círculo azul indica cada toque concluído. Consulte o README para detalhes de instalação e assinatura."
+            --notes "Android 8 ou superior, ARM64. Ative a acessibilidade, use Testar e autorize a captura da tela inteira. Depois escolha o recorte e toque em Iniciar. $notes"

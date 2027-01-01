@@ -14,7 +14,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.util.Log
 import android.view.Display
-import android.view.WindowManager
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
@@ -41,9 +41,24 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
     @Volatile private var ended = false
     @Volatile private var outstanding = false
     private var registered = false
+    private var testing = false
+    private var sentTest = false
+    private var received = false
+    private var gesture = 0L
+    private var started = 0L
+    private var best = 0
+    private var scanned = 0
+    private var last: Observation? = null
+    private var flash = 0
+    private var flashUntil = 0L
+    private var stalledSince = 0L
+    private var threshold = 90
+    @Volatile private var lastFrame = 0L
+    @Volatile private var busy = false
     // The following fields belong to the analysis thread.
     private var vision: Vision? = null
     private var pending: Image? = null
+    private var pendingSource: ImageReader? = null
     private var pendingGeneration = -1L
     private var nextScan = 0L
 
@@ -58,8 +73,8 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             // Per-app sharing can offset the projected window. Only accept the physical display.
             main.removeCallbacks(checkProjectionSize)
             captured = Point(width, height)
-            main.postDelayed(checkProjectionSize, 350)
-            Session.waitForScreen(400)
+            main.postDelayed(checkProjectionSize, 750)
+            Session.waitForScreen(850)
         }
     }
     private var captured: Point? = null
@@ -67,7 +82,9 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         val actual = captured ?: return@Runnable
         if (ended) return@Runnable
         val screen = screenSize()
-        if (abs(screen.x - actual.x) > 2 || abs(screen.y - actual.y) > 2) end(R.string.capture_error)
+        if (abs(screen.x - actual.x) > 2 || abs(screen.y - actual.y) > 2) {
+            end(R.string.capture_error)
+        } else syncSize()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -79,7 +96,13 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             return START_NOT_STICKY
         }
         if (current != null || ended) return START_NOT_STICKY
+        if (Session.current.phase != Phase.STARTING) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         current = this
+        testing = Session.testing
+        threshold = if (testing) 90 else Options(this).threshold
         try {
             val consent = checkNotNull(intent.getParcelableExtra<Intent>(CONSENT))
             val notifications = getSystemService(NotificationManager::class.java)
@@ -105,9 +128,9 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             worker = Handler(analysis.looper)
             worker.post {
                 try {
-                    val bitmap = checkNotNull(Reference(this).read())
+                    val bitmap = if (testing) TapCheck.sample(this) else checkNotNull(Reference(this).read())
                     if (!ended) {
-                        vision = Vision(this, bitmap)
+                        vision = Vision(this, bitmap, testing)
                         main.post { startCapture(bitmap.width, bitmap.height) }
                     }
                 } catch (e: Exception) {
@@ -126,8 +149,8 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
     private fun startCapture(w: Int, h: Int) {
         if (ended) return
         val screen = screenSize()
-        if (w * .9 > maxOf(screen.x, screen.y) || h * .9 > maxOf(screen.x, screen.y) ||
-            minOf(w, h) * .9 > minOf(screen.x, screen.y)) {
+        if (maxOf(w, h) * .75 > maxOf(screen.x, screen.y) ||
+            minOf(w, h) * .75 > minOf(screen.x, screen.y)) {
             end(R.string.too_large)
             return
         }
@@ -138,16 +161,34 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             end(R.string.overlay_error)
             return
         }
-        if (attach(screen)) Session.transition(Phase.RUNNING)
+        if (attach(screen)) {
+            started = SystemClock.uptimeMillis()
+            Session.transition(Phase.RUNNING)
+            main.post(monitor)
+        }
     }
 
     @Suppress("DEPRECATION")
     private fun screenSize(): Point {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val bounds = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-            return Point(bounds.width(), bounds.height())
-        }
+        // Query the physical display. The service configuration may still be portrait
+        // immediately after a full-screen activity forces a landscape rotation.
         return Point().also { displays.getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it) }
+    }
+
+    private fun syncSize() {
+        if (ended || display == null) return
+        val next = screenSize()
+        if (next.x > 0 && next.y > 0 && next != size) {
+            Session.transition(Session.current.phase)
+            Session.waitForScreen(480)
+            last = null
+            attach(next)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        syncSize()
     }
 
     private fun attach(dimensions: Point): Boolean {
@@ -156,6 +197,8 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             size = dimensions
             val next = ImageReader.newInstance(size.x, size.y, PixelFormat.RGBA_8888, 3)
             reader = next
+            lastFrame = 0L
+            stalledSince = SystemClock.uptimeMillis()
             next.setOnImageAvailableListener(::receive, worker)
             val existing = display
             val dpi = resources.configuration.densityDpi
@@ -175,7 +218,7 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             false
         } finally {
             if (old != null) worker.post {
-                if (pending?.width != size.x || pending?.height != size.y) discard()
+                if (pendingSource === old) discard()
                 old.close()
             }
         }
@@ -186,13 +229,15 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         if (ended || source !== reader) return
         try {
             val image = source.acquireLatestImage() ?: return
-            if (!Session.mayScan() || outstanding) {
+            lastFrame = SystemClock.uptimeMillis()
+            if (!Session.mayScan() || outstanding || (testing && Session.current.count > 0)) {
                 image.close()
                 return
             }
             val schedule = pending == null
             pending?.close()
             pending = image
+            pendingSource = source
             pendingGeneration = Session.generation
             if (schedule) worker.postAtTime(analyze, maxOf(nextScan, Session.notBefore))
         } catch (error: RuntimeException) {
@@ -204,7 +249,7 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         override fun run() {
             val frame = pending ?: return
             val generation = pendingGeneration
-            if (ended || !Session.mayScan() || generation != Session.generation || outstanding) {
+            if (ended || pendingSource !== reader || !Session.mayScan() || generation != Session.generation || outstanding) {
                 discard()
                 return
             }
@@ -214,15 +259,25 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
                 return
             }
             pending = null
+            val source = pendingSource
+            pendingSource = null
             nextScan = now + 165
+            busy = true
             try {
-                val hit = frame.use { vision?.scan(it, generation) } ?: return
-                if (ended || generation != Session.generation) return
-                outstanding = true
-                main.post { dispatch(hit, generation) }
+                val result = frame.use { vision?.scan(it, generation) } ?: return
+                if (ended || generation != Session.generation || source !== reader) return
+                if (result.hit != null) outstanding = true
+                main.post {
+                    if (!ended && generation == Session.generation && source === reader && Session.mayScan()) {
+                        last = result
+                        scanned++
+                        best = maxOf(best, result.score)
+                        result.hit?.let { dispatch(it, generation) }
+                    } else if (result.hit != null) outstanding = false
+                }
             } catch (error: Exception) {
                 fail(error)
-            }
+            } finally { busy = false }
         }
     }
 
@@ -233,20 +288,51 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
             !getSystemService(PowerManager::class.java).isInteractive ||
             hit.x !in 0 until size.x || hit.y !in 0 until size.y || screenSize() != size) {
             outstanding = false
+            syncSize()
             return
         }
+        val request = ++gesture
+        sentTest = testing
+        val timeout = Runnable {
+            if (!ended && gesture == request && outstanding) {
+                gesture++
+                outstanding = false
+                // Unknown outcome: never silently repeat a possibly completed tap.
+                if (testing) end(R.string.gesture_timeout) else {
+                    togglePauseIfRunning()
+                    showBriefly(R.string.unconfirmed, 6000)
+                    Toast.makeText(this, R.string.gesture_timeout, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        main.postDelayed(timeout, 5000)
         try {
-            taps.tap(hit) { success ->
-                if (ended) return@tap
-                if (success) {
-                    val now = SystemClock.uptimeMillis()
-                    Session.counted()
-                    // Let the non-touchable marker fade before processing the next observation.
-                    Session.waitForScreen(440)
-                    worker.post {
-                        try { vision?.confirmed(now, generation) }
-                        catch (error: RuntimeException) { fail(error) }
+            taps.tap(hit) { outcome ->
+                if (ended || request != gesture || !outstanding) return@tap
+                main.removeCallbacks(timeout)
+                when (outcome) {
+                    Delivery.COMPLETED -> {
+                        val now = SystemClock.uptimeMillis()
+                        Session.counted()
+                        showBriefly(R.string.tap_confirmed, 1050)
+                        Session.waitForScreen(480)
+                        worker.post {
+                            try { vision?.confirmed(now, generation) }
+                            catch (error: RuntimeException) { fail(error) }
+                        }
+                        if (testing) main.postDelayed({
+                            if (!ended) end(if (received) R.string.test_ok else R.string.test_missed)
+                        }, 1050)
                     }
+                    Delivery.CANCELED, Delivery.REJECTED -> {
+                        val reason = if (outcome == Delivery.CANCELED) R.string.gesture_canceled else R.string.gesture_denied
+                        if (testing) end(reason) else {
+                            Session.waitForScreen(400)
+                            showBriefly(reason, 1600)
+                        }
+                    }
+                    Delivery.COVERED -> showBriefly(R.string.blocked_touch, 1300)
+                    Delivery.STALE -> sentTest = false
                 }
                 outstanding = false
             }
@@ -256,10 +342,75 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         }
     }
 
+    fun testClickReceived() {
+        if (testing && sentTest && !ended && (outstanding || Session.current.count == 1)) received = true
+    }
+
+    private fun showBriefly(id: Int, ms: Long) {
+        flash = id
+        flashUntil = SystemClock.uptimeMillis() + ms
+        report()
+    }
+
+    fun details(): String = when {
+        Session.current.phase == Phase.PAUSED -> getString(R.string.notif_paused)
+        Session.visible -> getString(R.string.in_app)
+        Session.blocked -> getString(R.string.system_help)
+        !busy && !outstanding && SystemClock.uptimeMillis() - lastFrame > 2800 ->
+            getString(R.string.no_capture_long)
+        last == null -> getString(R.string.scanning)
+        else -> getString(R.string.score_help, last?.score ?: 0, threshold)
+    }
+
+    private fun report() {
+        val now = SystemClock.uptimeMillis()
+        val stale = !busy && !outstanding && now - lastFrame > 1000
+        val observed = last
+        val text = when {
+            now < flashUntil && flash == R.string.unconfirmed -> getString(flash)
+            Session.current.phase == Phase.PAUSED -> getString(R.string.paused)
+            Session.visible && !testing -> getString(R.string.in_disc)
+            Session.blocked -> getString(R.string.system_screen)
+            now < flashUntil && flash == R.string.tap_confirmed -> getString(flash, Session.current.count)
+            now < flashUntil -> getString(flash)
+            outstanding -> getString(R.string.sending)
+            stale && now - maxOf(lastFrame, started) > 2800 -> getString(R.string.no_capture)
+            observed == null -> getString(R.string.scanning)
+            observed.blank -> getString(R.string.no_details)
+            !observed.fits -> getString(R.string.rotate)
+            observed.waiting -> getString(R.string.matched)
+            else -> getString(R.string.score_live, observed.score, threshold)
+        }
+        if (testing) Session.check.get()?.report(text)
+        else TapService.current?.report(text, stale && Session.mayScan())
+    }
+
+    private val monitor = object : Runnable {
+        override fun run() {
+            if (ended) return
+            if (TapService.current == null) return end(R.string.lost_service)
+            syncSize()
+            if (ended) return
+            val now = SystemClock.uptimeMillis()
+            if (testing && now - started > 35_000 && Session.current.count == 0) {
+                return end(if (scanned == 0) R.string.no_capture_long else R.string.test_unseen)
+            }
+            report()
+            if (!Session.mayScan() || busy || outstanding || now - lastFrame <= 1000) {
+                stalledSince = now
+            } else if (now - stalledSince >= 4500) {
+                // Rebind the same display instead of reusing the single-use consent token.
+                if (!attach(size)) return
+            }
+            main.postDelayed(this, 500)
+        }
+    }
+
     private fun discard() {
         worker.removeCallbacks(analyze)
         pending?.close()
         pending = null
+        pendingSource = null
     }
 
     private fun fail(error: Throwable) {
@@ -267,11 +418,18 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         main.post { end(R.string.detection_error) }
     }
 
+    private fun togglePauseIfRunning() {
+        if (Session.current.phase == Phase.RUNNING) togglePause()
+    }
+
     fun togglePause() {
-        if (ended || display == null) return
+        if (ended || display == null || testing) return
+        flashUntil = 0L
+        last = null
         val pause = Session.current.phase == Phase.RUNNING
         Session.transition(if (pause) Phase.PAUSED else Phase.RUNNING)
         TapService.current?.paused(pause)
+        report()
         getSystemService(NotificationManager::class.java).notify(ID, notification())
         if (pause) worker.post { discard() }
     }
@@ -296,19 +454,24 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
         if (displayId == Display.DEFAULT_DISPLAY) end()
     }
     override fun onDisplayChanged(displayId: Int) {
-        if (ended || display == null || displayId != Display.DEFAULT_DISPLAY) return
-        val next = screenSize()
-        if (next != size) {
-            Session.transition(Session.current.phase)
-            Session.waitForScreen(600)
-            attach(next)
-        }
+        if (displayId == Display.DEFAULT_DISPLAY) syncSize()
     }
 
     fun end(error: Int? = null) {
         if (ended) return
         ended = true
-        if (error != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+        main.removeCallbacks(monitor)
+        val count = Session.current.count
+        val taps = if (count == 1) getString(R.string.one_tap) else getString(R.string.counter, count)
+        Session.message.value = when {
+            error != null -> getString(error)
+            testing -> ""
+            scanned == 0 -> getString(R.string.note_none)
+            else -> getString(R.string.note_stopped, scanned, best, taps)
+        }
+        if (error != null && error != R.string.test_ok) {
+            Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+        }
         Session.transition(Phase.IDLE)
         TapService.current?.hide()
         main.removeCallbacks(checkProjectionSize)

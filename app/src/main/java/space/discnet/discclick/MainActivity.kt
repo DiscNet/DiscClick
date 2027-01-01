@@ -43,9 +43,14 @@ class MainActivity : ComponentActivity() {
     private val options by lazy { Options(this) }
     private val reference by lazy { Reference(this) }
     private var startingHere = false
+    private var requestedTest = false
+    private var check: TapCheck? = null
 
     private val crop = registerForActivityResult(StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) loadReference()
+        if (result.resultCode == RESULT_OK) {
+            Session.clearResult()
+            loadReference()
+        }
     }
     private val pick = registerForActivityResult(OpenDocument()) { uri ->
         if (uri != null && !Session.current.active) {
@@ -59,7 +64,10 @@ class MainActivity : ComponentActivity() {
             if (!Session.current.connected) {
                 toast(R.string.access_error)
             } else {
-                startingHere = true
+                startingHere = !requestedTest
+                Session.message.value = ""
+                Session.testing = requestedTest
+                if (requestedTest) check = TapCheck(this).also { it.show() }
                 Session.transition(Phase.STARTING)
                 try {
                     startForegroundService(Intent(this, CaptureService::class.java)
@@ -70,11 +78,15 @@ class MainActivity : ComponentActivity() {
                     toast(R.string.capture_error)
                 }
             }
+        } else if (!Session.current.active) {
+            Session.message.value = getString(R.string.capture_denied)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedTest = savedInstanceState?.getBoolean("test") ?: false
+        startingHere = savedInstanceState?.getBoolean("launch") ?: false
         ui = ActivityMainBinding.inflate(layoutInflater)
         installContent(ui.root)
         ui.choose.clipToOutline = true
@@ -86,10 +98,12 @@ class MainActivity : ComponentActivity() {
         ui.choose.setOnClickListener { choose() }
         ui.remove.setOnClickListener {
             reference.delete()
+            Session.clearResult()
             ui.target.bitmap = null
             render(Session.current)
         }
         ui.access.setOnClickListener { explainAccess() }
+        ui.test.setOnClickListener { if (!Session.current.active) prepare(true) }
         ui.start.setOnClickListener {
             when {
                 Session.current.active -> {
@@ -102,15 +116,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 ui.target.bitmap == null -> choose()
-                !Session.current.connected -> explainAccess()
-                !options.informed -> AlertDialog.Builder(this).setTitle(R.string.consent)
-                    .setMessage(R.string.capture_note)
-                    .setNegativeButton(R.string.cancel, null)
-                    .setPositiveButton(R.string.proceed) { _, _ ->
-                        options.informed = true
-                        begin()
-                    }.show()
-                else -> begin()
+                else -> prepare(false)
             }
         }
         ui.threshold.listen(options.threshold - 70) { value, fromUser ->
@@ -133,7 +139,12 @@ class MainActivity : ComponentActivity() {
         loadReference()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { Session.message.collect { renderNote(Session.current) } }
                 Session.state.collect { status ->
+                    if (!status.active) {
+                        check?.dismiss()
+                        check = null
+                    }
                     render(status)
                     if (startingHere && status.phase == Phase.RUNNING) {
                         startingHere = false
@@ -169,6 +180,20 @@ class MainActivity : ComponentActivity() {
                 runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                     .onFailure { toast(R.string.access_error) }
             }.show()
+    }
+
+    private fun prepare(test: Boolean) {
+        if (!Session.current.connected) return explainAccess()
+        requestedTest = test
+        if (!options.informed || test) {
+            AlertDialog.Builder(this).setTitle(if (test) R.string.test_title else R.string.consent)
+                .setMessage(if (test) R.string.test_consent else R.string.capture_note)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.proceed) { _, _ ->
+                    if (!test) options.informed = true
+                    begin()
+                }.show()
+        } else begin()
     }
 
     private fun begin() {
@@ -217,15 +242,28 @@ class MainActivity : ComponentActivity() {
         ui.change.isVisible = !active
         ui.accessState.setText(if (status.connected) R.string.enabled else R.string.enable)
         ui.permission.setText(if (status.connected) R.string.access_on else R.string.access_hint)
-        ui.sessionNote.isVisible = active || status.count > 0
+        renderNote(status)
+        ui.test.isVisible = !active
+        listOf(ui.choose, ui.threshold, ui.interval, ui.repeatRow, ui.repeatToggle, ui.access)
+            .forEach { it.isEnabled = !active }
+    }
+
+    private fun renderNote(status: Status) {
+        val message = Session.message.value
+        ui.sessionNote.isVisible = if (status.active) !Session.testing else message.isNotBlank()
         val countLabel = if (status.count == 1) getString(R.string.one_tap) else getString(R.string.counter, status.count)
         ui.sessionNote.text = when (status.phase) {
             Phase.RUNNING -> countLabel + "  ·  " + getString(R.string.in_app)
             Phase.STARTING -> getString(R.string.starting)
-            else -> countLabel
+            Phase.PAUSED -> getString(R.string.paused) + "  ·  " + countLabel
+            Phase.IDLE -> message.ifBlank { countLabel }
         }
-        listOf(ui.choose, ui.threshold, ui.interval, ui.repeatRow, ui.repeatToggle, ui.access)
-            .forEach { it.isEnabled = !active }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("test", requestedTest)
+        outState.putBoolean("launch", startingHere)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onStart() {
@@ -234,6 +272,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (check != null && Session.testing) {
+            CaptureService.current?.end(R.string.test_interrupted) ?: Session.transition(Phase.IDLE)
+            check?.dismiss()
+            check = null
+        }
         super.onStop()
         Session.foreground(false)
     }

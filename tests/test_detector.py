@@ -15,12 +15,6 @@ class Scene:
         self.calls.append(scale)
         return self.objects.get(scale)
 
-    def ratioX(self):
-        return 2.0
-
-    def ratioY(self):
-        return 2.5
-
 
 class Policy(unittest.TestCase):
     def setUp(self):
@@ -31,14 +25,14 @@ class Policy(unittest.TestCase):
         return self.detector.scan(self.scene, time, generation)
 
     def test_visible_until_disappearance(self):
-        self.assertEqual((240, 160), self.scan(0))
+        self.assertEqual((120, 64), self.scan(0))
         self.assertEqual([1.0], self.scene.calls)
         self.detector.confirmed(0, 1)
         self.assertIsNone(self.scan(10000))
         target = self.scene.objects.pop(1.0)
         self.assertIsNone(self.scan(10100))
         self.scene.objects[1.0] = target
-        self.assertEqual((240, 160), self.scan(10200))
+        self.assertEqual((120, 64), self.scan(10200))
 
     def test_canceled_or_stale(self):
         self.assertIsNotNone(self.scan(0))
@@ -58,7 +52,27 @@ class Policy(unittest.TestCase):
     def test_scale_and_color(self):
         self.scene.objects = {1.: (.99, .4, 0, 0, 10, 12), .9: (.94, .02, 23, 5, 12, 14),
                               1.1: (.96, .01, 100, 72, 50, 20)}
-        self.assertEqual((250, 205), self.scan(1))
+        self.assertEqual((125, 82), self.scan(1))
+
+    def test_floating_diagnostics(self):
+        inspect = self.detector.inspect
+        self.assertEqual((99, 120, 64, 0), inspect(self.scene, 0, 1))
+        self.detector.confirmed(10, 1)
+        self.assertEqual((99, -1, -1, 1), inspect(self.scene, 100, 1))
+        self.scene.objects[1.] = (0.8999, 0.02, 100, 50, 40, 28)
+        self.assertEqual((89, -1, -1, 0), inspect(self.scene, 200, 1))
+        self.scene.objects.clear()
+        self.assertEqual((0, -1, -1, 0), inspect(self.scene, 300, 1))
+
+    def test_scale_priority_reset_on_rotation(self):
+        self.scene.objects = {1.20: (0.99, 0.01, 1200, 650, 120, 60)}
+        self.assertEqual((1260, 680), self.scan(0))
+        self.scene.calls.clear()
+        self.assertEqual((1260, 680), self.scan(20))
+        self.assertEqual([1.20], self.scene.calls)
+        self.scene.calls.clear()
+        self.scan(40, 2)
+        self.assertEqual(1.0, self.scene.calls[0])
 
     def test_invalid_or_wrong_color(self):
         self.scene.objects = {1.: (float("nan"), 0, 0, 0, 10, 12), .9: (.98, .31, 0, 0, 9, 11)}

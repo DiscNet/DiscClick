@@ -5,21 +5,38 @@ O DiscClick procura na tela uma imagem escolhida por você, toca no centro dela 
 [Baixar o APK para Android ARM64](https://github.com/DiscNet/DiscClick/releases/latest/download/DiscClick.apk) · [Versões e assinaturas](https://github.com/DiscNet/DiscClick/releases) · [Compilações](https://github.com/DiscNet/DiscClick/actions/workflows/android.yml)
 
 <p>
-  <img src="docs/interface.png" width="245" alt="Tela inicial do DiscClick com um recorte da Galeria selecionado">
+  <img src="docs/interface.png" width="245" alt="Tela inicial do DiscClick com um recorte selecionado e os botões Testar e Iniciar">
   <img src="docs/toque.png" width="245" alt="Círculo azul no centro do ícone da Galeria e controle de pausa e parada">
 </p>
 
-Capturas de um teste no emulador Android 12. O recorte tem 82 × 83 pixels.
+Capturas de um teste no emulador Android 12.
 
-## Primeiro uso
+## Instalação e primeiro teste
 
-1. Faça uma captura da tela em que o objeto aparece. No DiscClick, toque em **Escolher imagem**.
-2. Arraste o dedo sobre o objeto para marcar a área. Ajuste pelos cantos e toque em **Usar recorte**. Prefira um recorte pequeno com detalhes e pouco espaço ao redor.
-3. Toque em **Ativar** na seção Acessibilidade. Nas configurações do Android, escolha **DiscClick**, ative o serviço e volte ao aplicativo.
-4. Toque em **Iniciar** e autorize a captura da **tela inteira**. Abra o aplicativo desejado. A busca fica suspensa enquanto a tela principal do DiscClick está aberta.
-5. A cada gesto concluído, um círculo azul aparece sobre a posição tocada. Arraste o controle flutuante pelos seis pontos. Use o botão de pausa para suspender os toques e o quadrado para encerrar a captura.
+O APK é para Android 8.0 ou superior com sistema ARM64. Cada versão publicada inclui o arquivo SHA-256 para verificar o download.
 
-O APK publicado é para Android 8.0 ou superior com sistema ARM64. Instale somente um arquivo cuja origem você reconheça. Para comparar a integridade do APK, a versão publicada inclui o arquivo de verificação SHA-256.
+**Ao migrar da 1.0.0 para a 1.1.0**, guarde a captura original. As compilações usam chaves temporárias diferentes. Desinstale a versão anterior antes de instalar o novo APK. Isso apaga o recorte e os ajustes locais.
+
+1. Toque em **Ativar** na seção Acessibilidade. Nas configurações do Android, escolha **DiscClick**, ative o serviço e volte ao aplicativo.
+2. Toque em **Testar**, autorize a captura da **tela inteira** e aguarde sem tocar no alvo. O teste dispensa uma imagem sua. Ele só confirma sucesso quando o Android conclui o gesto e o alvo recebe o toque.
+3. Toque em **Escolher imagem**. Selecione uma captura da própria tela, arraste o dedo sobre o objeto, ajuste pelos cantos e toque em **Usar recorte**. Inclua traços bem definidos e pouco fundo. Para um app em modo paisagem, use uma captura nessa orientação.
+4. Toque em **Iniciar** e autorize a **tela inteira** novamente. Abra o aplicativo desejado. A busca fica suspensa na prévia do DiscClick.
+5. Um círculo azul indica onde o Android concluiu o gesto. Arraste o controle flutuante pelos seis pontos, sem cobrir o alvo. O botão de pausa suspende os toques. O quadrado encerra a captura e deixa um resumo na tela principal.
+
+## Se não tocar
+
+Toque no texto da barra flutuante para ver detalhes. Ao encerrar a sessão, confira o número de análises, o pico de semelhança e os toques concluídos.
+
+| O que aparece | O que significa |
+| --- | --- |
+| Sem barra | Confira se a acessibilidade aparece como **Ativa** e se a captura foi autorizada. Faça o teste interno. |
+| Sem quadros | A captura parou de fornecer imagens. O app tenta reconectá-la. Se persistir, pare e inicie outra sessão com a tela inteira. |
+| No DiscClick ou Tela do sistema | A busca está suspensa nessa tela. Volte ao aplicativo desejado. |
+| 82% de 90% | A primeira porcentagem é a semelhança observada e a segunda é o mínimo. Se o alvo estiver visível, confira o recorte, o tamanho e o fundo antes de baixar o limite. |
+| Alvo presente | O alvo continua visível após um toque. Para tocar várias vezes sem esperar que desapareça, habilite **Repetir toques**. |
+| Toque cancelado ou Gesto recusado | O gesto não foi concluído. Retire o dedo da tela e verifique o serviço com **Testar**. |
+| Sem confirmação | O Android não respondeu ao pedido de toque. A sessão pausa para evitar uma repetição indevida. |
+| Círculo azul sem reação | O Android concluiu o gesto. O aplicativo de destino pode ignorá-lo. Confira se o centro do recorte coincide com a área tocável. |
 
 ## Ajustes
 
@@ -30,7 +47,7 @@ O APK publicado é para Android 8.0 ou superior com sistema ARM64. Instale somen
 | Repetir toques ativado | Permite novos toques na imagem visível após o intervalo de 0,5 a 5 segundos. O tempo de análise também influencia o intervalo real. |
 | Trocar imagem | Toque na prévia para escolher outra referência. A lixeira remove o recorte salvo. |
 
-O reconhecimento compara a aparência visual em três tamanhos, 90%, 100% e 110% do original. Um botão que mudou de cor, fonte, posição de ícones internos ou tamanho pode precisar de outro recorte. Se houver várias cópias, apenas uma correspondência é escolhida. Evite encobrir o objeto com o controle. Janelas protegidas pelo sistema podem aparecer em preto na captura.
+O reconhecimento busca candidatos em nove tamanhos entre 75% e 125% do original. Depois, confirma a posição e as cores nos pixels originais da tela. Um botão que mudou de cor, fonte, posição de ícones internos ou tamanho pode precisar de outro recorte. Se houver várias cópias, apenas uma correspondência é escolhida. Evite encobrir o objeto com o controle. Janelas protegidas pelo sistema podem aparecer em preto na captura.
 
 ## Privacidade e controle
 
@@ -51,9 +68,21 @@ python -m unittest discover -s tests -v
 ./gradlew lintDebug assembleDebug
 ```
 
-O APK de desenvolvimento sai em `app/build/outputs/apk/debug/app-debug.apk`. Para o emulador x86 de 64 bits, use `./gradlew assembleDebug -Pabi=x86_64`. As dependências instaladas pelo pip são usadas nos testes locais.
+O APK de desenvolvimento sai em `app/build/outputs/apk/debug/app-debug.apk`. Para o emulador x86 de 64 bits, use `./gradlew assembleDebug -Pabi=x86_64`. As dependências instaladas pelo pip são usadas nos testes locais. Os testes em Python cobrem a decisão de toque e um modelo da busca em OpenCV. Para verificar a captura e os gestos reais, use **Testar** no Android e repita a busca em uma segunda janela.
 
 O Kotlin gerencia a interface, a captura por MediaProjection, as matrizes nativas do OpenCV e o envio dos gestos. O módulo Python, integrado pelo Chaquopy, controla a busca em escalas diferentes, combina correlação e diferença de cores, calcula o ponto central e decide quando repetir. Os pixels permanecem na memória nativa durante a comparação.
+
+### Verificação da versão 1.1.0
+
+No emulador Android 12 x86_64, o teste interno confirmou o toque. Em seguida, um recorte do ícone da Galeria abriu o aplicativo na tela inicial. O teste em outra janela começou com o DiscClick na vertical e abriu um app de teste em tela cheia na horizontal (1200 × 540). Com o limite de 90% e a repetição desligada, o mesmo botão “OK” desapareceu entre as apresentações. A janela de destino registrou estes eventos de soltura do toque.
+
+| Tamanho do botão | Centro esperado em pixels | Toque recebido em pixels |
+| --- | --- | --- |
+| 43 × 29 | (437,5 e 285,5) | (438 e 286) |
+| 34 × 23 | (662 e 342,5) | (662 e 342) |
+| 52 × 35 | (326 e 131,5) | (326 e 132) |
+
+[Ver o resultado da janela de teste](docs/teste-horizontal.png). Esses testes verificam a captura e a entrega de gestos no emulador. O resultado pode variar em outros aplicativos e aparelhos.
 
 ### Distribuição
 
