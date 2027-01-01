@@ -10,6 +10,7 @@ local.properties
 *.jks
 *.keystore
 *.apk
+*.apk.sha256
 *.aab
 *.apks
 *.pem

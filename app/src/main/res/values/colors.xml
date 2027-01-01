@@ -1,0 +1,9 @@
+<resources>
+    <color name="base">#0B0D11</color>
+    <color name="panel">#15181E</color>
+    <color name="hairline">#282C35</color>
+    <color name="text">#F2F4F8</color>
+    <color name="subtext">#A4ACBB</color>
+    <color name="blue">#74B2FF</color>
+    <color name="primary">#2469ED</color>
+</resources>

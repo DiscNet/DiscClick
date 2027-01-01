@@ -1,0 +1,75 @@
+name: DiscClick Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Testar reconhecimento
+        run: |
+          python -m pip install -r tests/requirements.txt
+          python -m unittest discover -s tests -v
+      - name: Preparar SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compilar e verificar ARM64
+        run: ./gradlew --no-daemon lintDebug assembleRelease
+      - name: Assinar APK
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          DISCCLICK_KEYSTORE_BASE64: ${{ secrets.DISCCLICK_KEYSTORE_BASE64 }}
+          DISCCLICK_PASSWORD: ${{ secrets.DISCCLICK_PASSWORD }}
+        run: ./scripts/sign-apk.sh DiscClick.apk
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: DiscClick-arm64
+          path: |
+            DiscClick.apk
+            DiscClick.apk.sha256
+          if-no-files-found: error
+
+  release:
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DiscClick-arm64
+      - name: Publicar APK desta versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          version=$(head -1 <<<"$MESSAGE" | cut -d ' ' -f2)
+          [[ "$version" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          sha256sum -c DiscClick.apk.sha256
+          gh release create "$version" DiscClick.apk DiscClick.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DiscClick $version" \
+            --notes "Android 8 ou superior, ARM64. Escolha uma captura, recorte o objeto, ative a acessibilidade do DiscClick e autorize a captura da tela inteira. Um círculo azul indica cada toque concluído. Consulte o README para detalhes de instalação e assinatura."

@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingTop="10dp" android:paddingHorizontal="10dp">
+        <ImageButton android:id="@+id/back" style="@style/IconButton"
+            android:src="@drawable/ic_back" android:contentDescription="@string/back" />
+        <TextView style="@style/Headline" android:text="@string/crop_title"
+            android:layout_width="0dp" android:layout_weight="1" />
+        <Button android:id="@+id/reset" style="@style/Link" android:text="@string/crop_full" />
+    </LinearLayout>
+    <TextView style="@style/Detail" android:text="@string/crop_hint" android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="10dp" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <space.discnet.discclick.CropView android:id="@+id/crop" android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+        <ProgressBar android:id="@+id/loading" android:layout_width="42dp" android:layout_height="42dp"
+            android:layout_gravity="center" />
+    </FrameLayout>
+    <TextView android:id="@+id/dimensions" style="@style/Detail" android:layout_gravity="center_horizontal"
+        android:layout_marginVertical="8dp" />
+    <Button android:id="@+id/save" style="@style/Primary" android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="18dp" android:text="@string/crop_save" android:enabled="false" />
+</LinearLayout>

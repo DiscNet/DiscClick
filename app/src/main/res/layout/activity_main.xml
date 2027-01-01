@@ -1,0 +1,128 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_horizontal">
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false"
+        android:paddingHorizontal="20dp" android:scrollbars="none">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingTop="18dp" android:paddingBottom="16dp">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+                <ImageView android:layout_width="32dp" android:layout_height="32dp"
+                    android:src="@drawable/ic_logo" android:importantForAccessibility="no" />
+                <TextView style="@style/Headline" android:layout_width="0dp" android:text="@string/app_name"
+                    android:layout_marginStart="10dp" android:layout_weight="1"
+                    android:textSize="24sp" android:letterSpacing="-0.035" />
+                <TextView android:id="@+id/state" style="@style/Detail"
+                    android:text="@string/idle" android:textSize="13sp"
+                    android:drawablePadding="6dp" android:gravity="center_vertical"
+                    android:accessibilityLiveRegion="polite" />
+                <ImageButton android:id="@+id/help" style="@style/IconButton"
+                    android:src="@drawable/ic_help" android:contentDescription="@string/help"
+                    android:layout_marginEnd="-10dp" android:layout_marginStart="4dp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:minHeight="48dp" android:gravity="center_vertical">
+                <TextView style="@style/Headline" android:layout_width="0dp" android:text="@string/image_title"
+                    android:layout_weight="1" />
+                <ImageButton android:id="@+id/remove" style="@style/IconButton"
+                    android:src="@drawable/ic_trash" android:visibility="gone"
+                    android:layout_marginEnd="-10dp" android:contentDescription="@string/remove" />
+            </LinearLayout>
+
+            <FrameLayout android:id="@+id/choose" android:layout_width="match_parent"
+                android:layout_height="180dp" android:layout_marginTop="4dp"
+                android:clickable="true" android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:background="@drawable/panel">
+                <space.discnet.discclick.TargetView android:id="@+id/target"
+                    android:layout_width="match_parent" android:layout_height="match_parent" />
+                <LinearLayout android:id="@+id/empty" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_gravity="center"
+                    android:orientation="vertical" android:gravity="center_horizontal"
+                    android:paddingHorizontal="10dp">
+                    <ImageView android:layout_width="40dp" android:layout_height="40dp"
+                        android:src="@drawable/ic_photo" android:importantForAccessibility="no" />
+                    <TextView style="@style/Headline" android:text="@string/choose"
+                        android:textColor="@color/blue" android:layout_marginTop="13dp" />
+                    <TextView style="@style/Detail" android:text="@string/choose_hint"
+                        android:gravity="center" android:layout_marginTop="5dp" android:textSize="13sp" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/info" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_gravity="bottom"
+                    android:background="#D515181E" android:gravity="center_vertical"
+                    android:paddingHorizontal="16dp" android:paddingVertical="12dp"
+                    android:visibility="gone">
+                    <TextView android:id="@+id/size" android:layout_width="0dp" style="@style/Detail" android:layout_weight="1" />
+                    <TextView android:id="@+id/change" style="@style/Label"
+                        android:textColor="@color/blue" android:textSize="14sp" android:text="@string/change" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <TextView style="@style/Headline" android:text="@string/settings"
+                android:layout_marginTop="22dp" android:layout_marginBottom="14dp" />
+
+            <LinearLayout style="@style/Panel" android:paddingTop="17dp" android:paddingBottom="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <TextView style="@style/Label" android:layout_width="0dp" android:text="@string/match" android:layout_weight="1" />
+                    <TextView android:id="@+id/score" style="@style/Label" android:textColor="@color/blue" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/threshold" style="@style/Slider" android:max="29"
+                    android:contentDescription="@string/match" />
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:background="@color/hairline" />
+                <LinearLayout android:id="@+id/repeatRow" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:paddingVertical="13dp"
+                    android:gravity="center_vertical" android:background="?android:attr/selectableItemBackground"
+                    android:focusable="true" android:clickable="true">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:layout_marginEnd="8dp">
+                        <TextView style="@style/Label" android:text="@string/repeat" />
+                        <TextView android:id="@+id/repeatHint" style="@style/Detail" android:text="@string/once"
+                            android:layout_marginTop="3dp" />
+                    </LinearLayout>
+                    <Switch android:id="@+id/repeatToggle" android:layout_width="wrap_content"
+                        android:layout_height="48dp" android:contentDescription="@string/repeat"
+                        android:importantForAccessibility="no" android:focusable="false" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/delay" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView style="@style/Label" android:layout_width="0dp" android:text="@string/interval" android:layout_weight="1" />
+                        <TextView android:id="@+id/time" style="@style/Label" android:textColor="@color/blue" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/interval" style="@style/Slider" android:max="45"
+                        android:contentDescription="@string/interval" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/access" style="@style/Panel" android:layout_marginTop="12dp"
+                android:gravity="center_vertical" android:orientation="horizontal"
+                android:paddingVertical="16dp" android:clickable="true" android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp"
+                    android:src="@drawable/ic_hand" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginHorizontal="12dp"
+                    android:orientation="vertical">
+                    <TextView style="@style/Label" android:text="@string/access" />
+                    <TextView android:id="@+id/permission" style="@style/Detail"
+                        android:layout_marginTop="3dp" android:text="@string/access_hint" />
+                </LinearLayout>
+                <TextView android:id="@+id/accessState" style="@style/Label"
+                    android:text="@string/enable" android:textColor="@color/blue" android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:paddingHorizontal="20dp" android:paddingTop="8dp"
+        android:paddingBottom="18dp" android:orientation="vertical">
+        <TextView android:id="@+id/sessionNote" style="@style/Detail"
+            android:layout_marginBottom="8dp" android:visibility="gone" android:gravity="center" />
+        <Button android:id="@+id/start" style="@style/Primary" android:text="@string/start" />
+    </LinearLayout>
+</LinearLayout>

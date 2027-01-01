@@ -1,0 +1,77 @@
+<resources>
+    <style name="Theme.DiscClick" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/base</item>
+        <item name="android:colorAccent">@color/blue</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/subtext</item>
+        <item name="android:navigationBarColor">@color/base</item>
+        <item name="android:statusBarColor">@color/base</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Dialog</item>
+    </style>
+    <style name="Dialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/blue</item>
+        <item name="android:windowBackground">@drawable/panel</item>
+    </style>
+    <style name="Headline">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:letterSpacing">-0.018</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="Label" parent="Headline">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="Detail">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/subtext</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+    <style name="IconButton">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="Link" parent="Label">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:textColor">@color/blue</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="Primary" parent="Link">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:background">@drawable/primary</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="Slider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:progressTint">@color/blue</item>
+        <item name="android:thumbTint">@color/blue</item>
+        <item name="android:progressBackgroundTint">#3C434F</item>
+        <item name="android:splitTrack">false</item>
+    </style>
+    <style name="Panel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/panel</item>
+        <item name="android:paddingHorizontal">18dp</item>
+    </style>
+</resources>
