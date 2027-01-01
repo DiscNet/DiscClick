@@ -94,8 +94,12 @@ class MainActivity : ComponentActivity() {
             when {
                 Session.current.active -> {
                     startingHere = false
-                    CaptureService.current?.end() ?: stopService(Intent(this, CaptureService::class.java))
-                    if (CaptureService.current == null) Session.transition(Phase.IDLE)
+                    val service = CaptureService.current
+                    if (service != null) service.end() else {
+                        val stop = Intent(this, CaptureService::class.java)
+                        stopService(stop)
+                        Session.transition(Phase.IDLE)
+                    }
                 }
                 ui.target.bitmap == null -> choose()
                 !Session.current.connected -> explainAccess()

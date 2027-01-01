@@ -14,12 +14,13 @@ import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
 class TapService : AccessibilityService() {
     companion object {
-        var current: TapService? = null
-            private set
+        private var connected = WeakReference<TapService>(null)
+        val current: TapService? get() = connected.get()
     }
 
     private val windows by lazy { getSystemService(WindowManager::class.java) }
@@ -34,7 +35,7 @@ class TapService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        current = this
+        connected = WeakReference(this)
         Session.connect(true)
     }
 
@@ -60,7 +61,7 @@ class TapService : AccessibilityService() {
 
     private fun disconnect() {
         if (current === this) {
-            current = null
+            connected.clear()
             Session.connect(false)
             CaptureService.current?.end()
         }
@@ -78,7 +79,7 @@ class TapService : AccessibilityService() {
             .build()
         val callback = object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
-                if (controls === bar) showPulse(point)
+                if (controls === bar) pulse?.showAt(point)
                 result(true)
             }
             override fun onCancelled(gestureDescription: GestureDescription?) = result(false)
@@ -159,6 +160,15 @@ class TapService : AccessibilityService() {
         }, dp(48), dp(48))
         windows.addView(bar, layout)
         controls = bar
+        // Attach before the first tap so creating a new window never consumes the animation.
+        val marker = Pulse()
+        val overlay = params(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
+            LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        if (Build.VERSION.SDK_INT >= 30) overlay.layoutInDisplayCutoutMode =
+            LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        windows.addView(marker, overlay)
+        pulse = marker
     }
 
     fun paused(value: Boolean) {
@@ -169,44 +179,45 @@ class TapService : AccessibilityService() {
     }
 
     fun hide() {
-        clearPulse()
+        pulse?.let { runCatching { windows.removeViewImmediate(it) } }
+        pulse = null
         controls?.let { runCatching { windows.removeViewImmediate(it) } }
         controls = null
         playPause = null
         moving = false
     }
 
-    private fun clearPulse() {
-        pulse?.let { runCatching { windows.removeViewImmediate(it) } }
-        pulse = null
-    }
-
-    private fun showPulse(point: Point) {
-        clearPulse()
-        val view = Pulse(point)
-        val layout = params(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
-            LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-        if (Build.VERSION.SDK_INT >= 30) layout.layoutInDisplayCutoutMode =
-            LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        try {
-            windows.addView(view, layout)
-            pulse = view
-            view.postDelayed({ if (pulse === view) clearPulse() }, 390)
-        } catch (_: RuntimeException) {
-            CaptureService.current?.end(R.string.overlay_error)
-        }
-    }
-
     /** Draw in screen coordinates, compensating for the overlay's actual origin. */
-    private inner class Pulse(val target: Point) : View(this@TapService) {
+    private inner class Pulse : View(this@TapService) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val xy = IntArray(2)
-        private val start = SystemClock.uptimeMillis()
+        private var point: Point? = null
+        private var start = -1L
+
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        fun showAt(location: Point) {
+            point = location
+            start = -1L
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
+            val target = point ?: return
+            val now = SystemClock.uptimeMillis()
+            if (start < 0) {
+                start = now
+                Session.waitForScreen(470)
+            }
+            val elapsed = now - start
+            if (elapsed >= 430) {
+                point = null
+                return
+            }
             getLocationOnScreen(xy)
-            val t = ((SystemClock.uptimeMillis() - start) / 365f).coerceIn(0f, 1f)
+            val t = (elapsed / 430f).coerceIn(0f, 1f)
             val d = resources.displayMetrics.density
             val fade = 1f - t * t
             canvas.translate((target.x - xy[0]).toFloat(), (target.y - xy[1]).toFloat())
@@ -222,7 +233,7 @@ class TapService : AccessibilityService() {
             paint.color = Color.argb((240 * fade).roundToInt(), 221, 243, 255)
             paint.strokeWidth = 1.5f*d
             canvas.drawCircle(0f, 0f, 9*d, paint)
-            if (t < 1f) postInvalidateOnAnimation()
+            postInvalidateOnAnimation()
         }
     }
 }

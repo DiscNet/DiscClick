@@ -2,6 +2,7 @@ package space.discnet.discclick
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -10,16 +11,16 @@ class Options(context: Context) {
     private val prefs = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     var threshold: Int
         get() = prefs.getInt("threshold", 90)
-        set(value) = prefs.edit().putInt("threshold", value.coerceIn(70, 99)).apply()
+        set(value) = prefs.edit { putInt("threshold", value.coerceIn(70, 99)) }
     var repeat: Boolean
         get() = prefs.getBoolean("repeat", false)
-        set(value) = prefs.edit().putBoolean("repeat", value).apply()
+        set(value) = prefs.edit { putBoolean("repeat", value) }
     var interval: Int
         get() = prefs.getInt("interval", 1000)
-        set(value) = prefs.edit().putInt("interval", value.coerceIn(500, 5000)).apply()
+        set(value) = prefs.edit { putInt("interval", value.coerceIn(500, 5000)) }
     var informed: Boolean
         get() = prefs.getBoolean("informed", false)
-        set(value) = prefs.edit().putBoolean("informed", value).apply()
+        set(value) = prefs.edit { putBoolean("informed", value) }
 }
 
 enum class Phase { IDLE, STARTING, RUNNING, PAUSED }

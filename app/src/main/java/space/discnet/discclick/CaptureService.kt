@@ -243,7 +243,10 @@ class CaptureService : Service(), DisplayManager.DisplayListener {
                     Session.counted()
                     // Let the non-touchable marker fade before processing the next observation.
                     Session.waitForScreen(440)
-                    worker.post { vision?.confirmed(now, generation) }
+                    worker.post {
+                        try { vision?.confirmed(now, generation) }
+                        catch (error: RuntimeException) { fail(error) }
+                    }
                 }
                 outstanding = false
             }
